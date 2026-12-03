@@ -33,3 +33,4 @@ jobs:
         run: |
           docker build -t cr.yandex/$REGISTRY_ID/test-app:$IMAGE_TAG .
           docker push cr.yandex/$REGISTRY_ID/test-app:$IMAGE_TAG
+          
