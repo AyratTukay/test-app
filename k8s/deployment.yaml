@@ -13,6 +13,17 @@ spec:
       labels:
         app: test-nginx-app
     spec:
+      imagePullSecrets:
+        - name: ycr-secret
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: test-nginx-app
+                topologyKey: kubernetes.io/hostname
       containers:
         - name: nginx
           image: cr.yandex/crpdtjg2rugtfvocd2ft/test-app:v1.0.0
@@ -20,10 +31,8 @@ spec:
             - containerPort: 80
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: "50m"
+              memory: "64Mi"
             limits:
-              cpu: 200m
-              memory: 128Mi
-      imagePullSecrets:
-        - name: ycr-secret
+              cpu: "200m"
+              memory: "128Mi"
