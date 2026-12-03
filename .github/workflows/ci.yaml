@@ -17,7 +17,7 @@ jobs:
         id: iam
         uses: yc-actions/yc-iam-token@v1
         with:
-          ya-sa-json-credentials: ${{ secrets.YC_CA_KEY }}
+          ya-sa-json-credentials: ${{ secrets.YC_SA_KEY }}
 
       - name: Login to Yandex Container Registry
         uses: docker/login-action@v3
@@ -33,4 +33,3 @@ jobs:
         run: |
           docker build -t cr.yandex/$REGISTRY_ID/test-app:$IMAGE_TAG .
           docker push cr.yandex/$REGISTRY_ID/test-app:$IMAGE_TAG
-          
