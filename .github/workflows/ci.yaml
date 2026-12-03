@@ -34,7 +34,6 @@ jobs:
         run: |
           docker build -t cr.yandex/$REGISTRY_ID/test-app:$IMAGE_TAG .
           docker push cr.yandex/$REGISTRY_ID/test-app:$IMAGE_TAG
-
       - name: Deploy to Kubernetes
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
