@@ -65,6 +65,8 @@ jobs:
         with:
           context: .
           push: true
+          provenance: false
+          sbom: false
           tags: |
             cr.yandex/crpdtjg2rugtfvocd2ft/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.IMAGE_TAG }}
             ${{ github.ref_type == 'branch' && format('cr.yandex/{0}/{1}:latest', env.REGISTRY_ID, env.IMAGE_NAME) || '' }}
