@@ -67,7 +67,6 @@ jobs:
 
 
 # ДЖОБ 2: Деплой в Kubernetes (ТОЛЬКО ДЛЯ ТЕГОВ)
-
   deploy:
     name: Deploy to Kubernetes
     needs: build-and-push
