@@ -13,6 +13,7 @@ env:
   IMAGE_NAME: test-app
   K8S_NAMESPACE: default
   K8S_DEPLOYMENT: test-app
+  KUBECONFIG: /home/runner/.kube/config
 
 jobs:
   build-and-push:
