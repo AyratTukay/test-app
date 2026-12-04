@@ -11,9 +11,10 @@ on:
 env:
   REGISTRY_ID: crpdtjg2rugtfvocd2ft
   IMAGE_NAME: test-app
-  K8S_NAMESPACE: default
-  K8S_DEPLOYMENT: test-app
+  K8S_NAMESPACE: test-app
+  K8S_DEPLOYMENT: test-nginx-app
   KUBECONFIG: /home/runner/.kube/config
+  K8S_CONTAINER: nginx
 
 jobs:
 
@@ -95,8 +96,7 @@ jobs:
           # Обновляем образ в деплойменте на тот тег, который вы создали на GitHub (например, v1.0.0)
           kubectl -n "${{ env.K8S_NAMESPACE }}" set image \
             deployment/"${{ env.K8S_DEPLOYMENT }}" \
-            "${{ env.IMAGE_NAME }}=cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}" \
-            --record
+            "${{ env.K8S_CONTAINER }}=cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
 
       - name: Wait for rollout
         run: |
