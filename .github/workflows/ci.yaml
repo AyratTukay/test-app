@@ -60,7 +60,6 @@ jobs:
           registry: cr.yandex
           username: iam
           password: ${{ steps.iam.outputs.token }}
-
       - name: Build and Push Docker image
         uses: docker/build-push-action@v6
         with:
