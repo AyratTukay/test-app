@@ -10,14 +10,19 @@ on:
 
 env:
   REGISTRY_ID: crpdtjg2rugtfvocd2ft
-  IMAGE_NAME: test-app     
+  IMAGE_NAME: test-app           # Имя Docker-образа
   
-  K8S_NAMESPACE: test-app        
-  K8S_DEPLOYMENT: test-nginx-app 
-  K8S_CONTAINER: nginx        
+  # --- НАСТРОЙКИ КЛАСТЕРА ---
+  K8S_NAMESPACE: test-app        # Неймспейс
+  K8S_DEPLOYMENT: test-nginx-app # Имя самого Deployment
+  K8S_CONTAINER: nginx           # Имя контейнера внутри Deployment
+  
   KUBECONFIG: /home/runner/.kube/config
 
 jobs:
+  # ==========================================
+  # ДЖОБ 1: Сборка и пуш Docker-образа
+  # ==========================================
   build-and-push:
     name: Build & Push Docker image
     runs-on: ubuntu-latest
@@ -58,11 +63,14 @@ jobs:
         with:
           context: .
           push: true
-          provenance: false
+          provenance: false  # Важно для Yandex Container Registry (иначе ошибка манифеста)
           tags: |
             cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.IMAGE_TAG }}
             ${{ github.ref_type == 'branch' && format('cr.yandex/{0}/{1}:latest', env.REGISTRY_ID, env.IMAGE_NAME) || '' }}
 
+  # ==========================================
+  # ДЖОБ 2: Деплой в Kubernetes (ТОЛЬКО ДЛЯ ТЕГОВ)
+  # ==========================================
   deploy:
     name: Deploy to Kubernetes
     needs: build-and-push
@@ -84,12 +92,11 @@ jobs:
       - name: Verify cluster access
         run: kubectl get nodes
 
-      # Автоматическое создание секрета для скачивания образов
       - name: Create/Update Registry Secret
         env:
           YC_SA_KEY: ${{ secrets.YC_SA_KEY }}
         run: |
-          # Создаем или обновляем секрет
+          # Создаем или обновляем секрет для скачивания образов
           kubectl create secret docker-registry yc-registry-secret \
             --docker-server=cr.yandex \
             --docker-username=json_key \
@@ -105,12 +112,24 @@ jobs:
         env:
           IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
         run: |
-          # Обновляем образ в деплойменте
           kubectl -n "${{ env.K8S_NAMESPACE }}" set image \
             deployment/"${{ env.K8S_DEPLOYMENT }}" \
             "${{ env.K8S_CONTAINER }}=cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
+
+      - name: Restart deployment
+        run: |
+          # Принудительный рестарт, чтобы поды гарантированно подхватили imagePullSecrets
+          kubectl -n "${{ env.K8S_NAMESPACE }}" rollout restart deployment/"${{ env.K8S_DEPLOYMENT }}"
 
       - name: Wait for rollout
         run: |
           kubectl -n "${{ env.K8S_NAMESPACE }}" rollout status \
             deployment/"${{ env.K8S_DEPLOYMENT }}" --timeout=180s
+
+      - name: Debug on failure
+        if: failure()
+        run: |
+          echo "=== PODS STATUS ==="
+          kubectl -n "${{ env.K8S_NAMESPACE }}" get pods -o wide
+          echo "=== PODS DESCRIPTION (Events) ==="
+          kubectl -n "${{ env.K8S_NAMESPACE }}" describe pods -l app="${{ env.K8S_DEPLOYMENT }}"
