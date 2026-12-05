@@ -5,20 +5,19 @@ on:
     branches:
       - main
     tags:
-      - 'v*.*.*'       # Запуск при создании тега (например, v1.0.0)
-  workflow_dispatch:   # Возможность запустить вручную из UI
+      - 'v*.*.*'
+  workflow_dispatch:
 
 env:
   REGISTRY_ID: crpdtjg2rugtfvocd2ft
-  IMAGE_NAME: test-app
-  K8S_NAMESPACE: test-app
-  K8S_DEPLOYMENT: test-nginx-app
+  IMAGE_NAME: test-app     
+  
+  K8S_NAMESPACE: test-app        
+  K8S_DEPLOYMENT: test-nginx-app 
+  K8S_CONTAINER: nginx        
   KUBECONFIG: /home/runner/.kube/config
-  K8S_CONTAINER: nginx
 
 jobs:
-
-# ДЖОБ 1: Сборка и пуш Docker-образа
   build-and-push:
     name: Build & Push Docker image
     runs-on: ubuntu-latest
@@ -32,11 +31,9 @@ jobs:
       - name: Determine image tag
         id: vars
         run: |
-          # Если это тег (например, v1.0.0) - берем его имя из GitHub
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             echo "IMAGE_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            # Если это пуш в main - используем короткий SHA коммита
             echo "IMAGE_TAG=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           fi
 
@@ -66,8 +63,6 @@ jobs:
             cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.IMAGE_TAG }}
             ${{ github.ref_type == 'branch' && format('cr.yandex/{0}/{1}:latest', env.REGISTRY_ID, env.IMAGE_NAME) || '' }}
 
-
-# ДЖОБ 2: Деплой в Kubernetes (ТОЛЬКО ДЛЯ ТЕГОВ)
   deploy:
     name: Deploy to Kubernetes
     needs: build-and-push
@@ -89,11 +84,28 @@ jobs:
       - name: Verify cluster access
         run: kubectl get nodes
 
+      # Автоматическое создание секрета для скачивания образов
+      - name: Create/Update Registry Secret
+        env:
+          YC_SA_KEY: ${{ secrets.YC_SA_KEY }}
+        run: |
+          # Создаем или обновляем секрет
+          kubectl create secret docker-registry yc-registry-secret \
+            --docker-server=cr.yandex \
+            --docker-username=json_key \
+            --docker-password="$YC_SA_KEY" \
+            -n ${{ env.K8S_NAMESPACE }} \
+            --dry-run=client -o yaml | kubectl apply -f -
+
+          # Привязываем его к сервисному аккаунту default
+          kubectl patch serviceaccount default -n ${{ env.K8S_NAMESPACE }} \
+            -p '{"imagePullSecrets": [{"name": "yc-registry-secret"}]}'
+
       - name: Update deployment image
         env:
           IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
         run: |
-          # Обновляем образ в деплойменте на тот тег, который вы создали на GitHub (например, v1.0.0)
+          # Обновляем образ в деплойменте
           kubectl -n "${{ env.K8S_NAMESPACE }}" set image \
             deployment/"${{ env.K8S_DEPLOYMENT }}" \
             "${{ env.K8S_CONTAINER }}=cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
