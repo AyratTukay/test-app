@@ -23,7 +23,7 @@ spec:
 
       containers:
         - name: nginx
-          image: cr.yandex/crpdtjg2rugtfvocd2ft/test-app:v1.0.0
+          image: cr.yandex/crpdtjg2rugtfvocd2ft/test-app:latest
           imagePullPolicy: IfNotPresent
           
           ports:
