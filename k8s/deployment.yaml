@@ -1,35 +1,27 @@
 apiVersion: apps/v1
 kind: Deployment
-
 metadata:
   name: test-nginx-app
   namespace: test-app
-
 spec:
   replicas: 2
-
   selector:
     matchLabels:
       app: test-nginx-app
-
   template:
     metadata:
       labels:
         app: test-nginx-app
-
     spec:
       imagePullSecrets:
         - name: ycr-secret
-
       containers:
         - name: nginx
           image: cr.yandex/crpdtjg2rugtfvocd2ft/test-app:latest
-          imagePullPolicy: IfNotPresent
-          
+          imagePullPolicy: IfNotPresent          
           ports:
             - containerPort: 80
               protocol: TCP
-
           resources:
             requests:
               cpu: "50m"
