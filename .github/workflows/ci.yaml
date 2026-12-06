@@ -59,50 +59,50 @@ jobs:
             cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.IMAGE_TAG }}
             ${{ github.ref_type == 'branch' && format('cr.yandex/{0}/{1}:latest', env.REGISTRY_ID, env.IMAGE_NAME) || '' }}
 
-  # deploy:
-  #   name: Deploy to Kubernetes
-  #   needs: build-and-push
-  #   if: github.ref_type == 'tag'
-  #   runs-on: ubuntu-latest
+  deploy:
+    name: Deploy to Kubernetes
+    needs: build-and-push
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
 
-  #   steps:
-  #     - name: Prepare kubeconfig
-  #       run: |
-  #         mkdir -p /home/runner/.kube
-  #         printf '%s\n' "${{ secrets.KUBECONFIG }}" > $KUBECONFIG
-  #         chmod 600 $KUBECONFIG
+    steps:
+      - name: Prepare kubeconfig
+        run: |
+          mkdir -p /home/runner/.kube
+          printf '%s\n' "${{ secrets.KUBECONFIG }}" > $KUBECONFIG
+          chmod 600 $KUBECONFIG
 
-  #     - name: Install kubectl
-  #       uses: azure/setup-kubectl@v4
-  #       with:
-  #         version: 'v1.29.0'
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: 'v1.29.0'
 
-  #     - name: Verify cluster access
-  #       run: kubectl get nodes
+      - name: Verify cluster access
+        run: kubectl get nodes
 
-  #     - name: Create/Update Registry Secret
-  #       env:
-  #         YC_SA_KEY: ${{ secrets.YC_SA_KEY }}
-  #       run: |
-  #         echo "$YC_SA_KEY" > key.json
-  #         # Создаем секрет с именем ycr-secret (как в deployment.yaml)
-  #         kubectl create secret docker-registry ycr-secret \
-  #           --docker-server=cr.yandex \
-  #           --docker-username=json_key \
-  #           --docker-password="$(cat key.json)" \
-  #           -n ${{ env.K8S_NAMESPACE }} \
-  #           --dry-run=client -o yaml | kubectl apply -f -
-  #         rm key.json
+      - name: Create/Update Registry Secret
+        env:
+          YC_SA_KEY: ${{ secrets.YC_SA_KEY }}
+        run: |
+          echo "$YC_SA_KEY" > key.json
+          # Создаем секрет с именем ycr-secret (как в deployment.yaml)
+          kubectl create secret docker-registry ycr-secret \
+            --docker-server=cr.yandex \
+            --docker-username=json_key \
+            --docker-password="$(cat key.json)" \
+            -n ${{ env.K8S_NAMESPACE }} \
+            --dry-run=client -o yaml | kubectl apply -f -
+          rm key.json
 
-  #     - name: Update deployment image
-  #       env:
-  #         IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
-  #       run: |
-  #         kubectl -n "${{ env.K8S_NAMESPACE }}" set image \
-  #           deployment/"${{ env.K8S_DEPLOYMENT }}" \
-  #           "${{ env.K8S_CONTAINER }}=cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
+      - name: Update deployment image
+        env:
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+        run: |
+          kubectl -n "${{ env.K8S_NAMESPACE }}" set image \
+            deployment/"${{ env.K8S_DEPLOYMENT }}" \
+            "${{ env.K8S_CONTAINER }}=cr.yandex/${{ env.REGISTRY_ID }}/${{ env.IMAGE_NAME }}:${IMAGE_TAG}"
 
-  #     - name: Wait for rollout
-  #       run: |
-  #         kubectl -n "${{ env.K8S_NAMESPACE }}" rollout status \
-  #           deployment/"${{ env.K8S_DEPLOYMENT }}" --timeout=180s
+      - name: Wait for rollout
+        run: |
+          kubectl -n "${{ env.K8S_NAMESPACE }}" rollout status \
+            deployment/"${{ env.K8S_DEPLOYMENT }}" --timeout=180s
